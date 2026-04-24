@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartScore — Competency Analysis</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--bg:#0b0f19;--surface:#111827;--surface-2:#1a2236;--text:#e2e8f0;--text-dim:#94a3b8;--accent-1:#3b82f6;--accent-2:#8b5cf6;--accent-3:#06b6d4;--radius:16px;--shadow:0 8px 32px rgba(0,0,0,.45);}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif;}
+body{background:var(--bg);color:var(--text);min-height:100vh;}
+.app{display:flex;min-height:100vh;}
+.sidebar{width:260px;background:var(--surface);border-right:1px solid #1e293b;padding:28px 20px;display:flex;flex-direction:column;gap:8px;position:fixed;height:100vh;overflow-y:auto;}
+.logo{font-size:1.35rem;font-weight:800;background:linear-gradient(90deg,var(--accent-1),var(--accent-2),var(--accent-3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:24px;letter-spacing:-.5px;}
+.nav-item{padding:12px 16px;border-radius:12px;color:var(--text-dim);cursor:pointer;transition:.25s;display:flex;align-items:center;gap:12px;font-size:.95rem;font-weight:500;}
+.nav-item:hover{background:var(--surface-2);color:var(--text);}
+.nav-item.active{background:linear-gradient(135deg,rgba(59,130,246,.15),rgba(139,92,246,.15));color:#fff;border:1px solid rgba(139,92,246,.25);}
+.main{margin-left:260px;flex:1;padding:36px 40px;}
+.top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px;}
+.top-bar h1{font-size:1.6rem;font-weight:700;}
+.top-bar p{color:var(--text-dim);font-size:.9rem;margin-top:4px;}
+.step-tracker{display:flex;align-items:center;gap:12px;margin-bottom:36px;}
+.step{display:flex;align-items:center;gap:10px;padding:10px 18px;border-radius:50px;background:var(--surface);border:1px solid #1e293b;font-size:.85rem;font-weight:600;color:var(--text-dim);transition:.3s;}
+.step.active{background:linear-gradient(135deg,rgba(59,130,246,.2),rgba(139,92,246,.2));border-color:rgba(139,92,246,.4);color:#fff;box-shadow:0 0 20px rgba(139,92,246,.15);}
+.step.done{color:#22c55e;border-color:rgba(34,197,94,.3);}
+.step-num{width:26px;height:26px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-size:.8rem;}
+.step.active .step-num{background:linear-gradient(135deg,var(--accent-1),var(--accent-2));color:#fff;}
+.card{background:var(--surface);border-radius:var(--radius);padding:28px;margin-bottom:24px;border:1px solid #1e293b;box-shadow:var(--shadow);animation:fadeIn .5s ease;}
+.card h2{font-size:1.1rem;margin-bottom:20px;display:flex;align-items:center;gap:10px;color:#fff;}
+.card h2 .icon{font-size:1.3rem;}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;}
+.form-group{display:flex;flex-direction:column;gap:6px;}
+.form-group label{font-size:.85rem;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.4px;}
+.form-group input,.form-group select{padding:14px 16px;background:var(--surface-2);border:1px solid #1e293b;border-radius:12px;color:#fff;font-size:1rem;transition:.25s;}
+.form-group input:focus,.form-group select:focus{outline:none;border-color:var(--accent-2);box-shadow:0 0 0 4px rgba(139,92,246,.12);}
+.form-group input:hover,.form-group select:hover{border-color:#334155;}
+.hint{font-size:.8rem;color:var(--text-dim);margin-top:2px;}
+.btn-row{display:flex;gap:14px;margin:32px 0 40px;}
+.btn-gradient{background:linear-gradient(135deg,var(--accent-1),var(--accent-2),var(--accent-3));color:#fff;border:none;padding:14px 36px;font-size:1rem;border-radius:14px;cursor:pointer;font-weight:700;transition:.25s;position:relative;overflow:hidden;}
+.btn-gradient:hover{transform:translateY(-2px);box-shadow:0 12px 35px rgba(139,92,246,.35);}
+.btn-minimal{background:transparent;color:var(--text-dim);border:1px solid #334155;padding:14px 36px;font-size:1rem;border-radius:14px;cursor:pointer;font-weight:600;transition:.25s;}
+.btn-minimal:hover{border-color:var(--accent-2);color:#fff;background:rgba(139,92,246,.08);}
+.result-section{display:none;}
+.result-section.show{display:block;animation:fadeIn .6s ease;}
+.score-ring{width:180px;height:180px;border-radius:50%;background:conic-gradient(from 0deg,var(--accent-1) var(--p),var(--surface-2) var(--p));margin:0 auto 20px;display:grid;place-items:center;position:relative;}
+.score-ring::before{content:'';position:absolute;width:150px;height:150px;background:var(--surface);border-radius:50%;}
+.score-value{position:relative;font-size:3rem;font-weight:800;background:linear-gradient(135deg,var(--accent-1),var(--accent-3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.score-label{text-align:center;font-size:1.2rem;font-weight:700;margin-bottom:6px;}
+.score-sublabel{text-align:center;color:var(--text-dim);font-size:.9rem;}
+.charts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:24px;margin-top:20px;}
+.chart-wrap{position:relative;height:320px;background:var(--surface-2);border-radius:var(--radius);padding:16px;border:1px solid #1e293b;}
+.breakdown-table{width:100%;border-collapse:collapse;margin-top:12px;}
+.breakdown-table th,.breakdown-table td{padding:14px 16px;text-align:left;border-bottom:1px solid #1e293b;font-size:.95rem;}
+.breakdown-table th{color:var(--accent-1);font-weight:700;font-size:.85rem;text-transform:uppercase;}
+.breakdown-table tr:hover{background:rgba(255,255,255,.02);}
+.badge{display:inline-block;padding:4px 14px;border-radius:20px;font-size:.8rem;font-weight:700;}
+.badge-exc{background:rgba(34,197,94,.15);color:#4ade80;}
+.badge-good{background:rgba(234,179,8,.15);color:#facc15;}
+.badge-avg{background:rgba(59,130,246,.15);color:#60a5fa;}
+.badge-poor{background:rgba(239,68,68,.15);color:#f87171;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
+@media(max-width:900px){.sidebar{display:none;}.main{margin-left:0;padding:20px;}.form-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">SmartScore</div>
+    <div class="nav-item active" onclick="goStep(0)"><span>📝</span> Student Form</div>
+    <div class="nav-item" onclick="window.location='admin.html'"><span>📊</span> Admin Dashboard</div>
+  </aside>
+  <main class="main">
+    <div class="top-bar">
+      <div><h1>Competency Analysis</h1><p>Multi-step assessment for placement readiness</p></div>
+
+    <div class="step-tracker" id="tracker">
+      <div class="step active" data-i="0"><span class="step-num">1</span> Personal</div>
+      <div class="step" data-i="1"><span class="step-num">2</span> Academic</div>
+      <div class="step" data-i="2"><span class="step-num">3</span> Technical</div>
+      <div class="step" data-i="3"><span class="step-num">4</span> Soft Skills</div>
+      <div class="step" data-i="4"><span class="step-num">5</span> Activities</div>
+      <div class="step" data-i="5"><span class="step-num">6</span> Projects</div>
+
+    <div id="stepsContainer">
+      <div class="card step-card" data-step="0">
+        <h2><span class="icon">👤</span>Personal Information</h2>
+        <div class="form-grid">
+          <div class="form-group"><label>Full Name</label><input type="text" id="name" placeholder="Enter full name"></div>
+          <div class="form-group"><label>Roll Number</label><input type="text" id="roll" placeholder="Enter roll number"></div>
+          <div class="form-group"><label>Email</label><input type="email" id="email" placeholder="Enter email"></div>
+          <div class="form-group"><label>Department</label><select id="department"><option value="">Select Department</option><option>Computer Science</option><option>Information Technology</option><option>Electronics</option><option>Mechanical</option><option>Civil</option><option>Other</option></select></div>
+      </div>
+
+      <div class="card step-card" data-step="1" style="display:none;">
+        <h2><span class="icon">📚</span>Academic Performance (Weight 40%)</h2>
+        <div class="form-grid">
+          <div class="form-group"><label>CGPA (out of 10)</label><input type="number" id="cgpa" min="0" max="10" step="0.01" placeholder="e.g. 8.5"></div>
+          <div class="form-group"><label>Attendance %</label><input type="number" id="attendance" min="0" max="100" placeholder="e.g. 85"></div>
+          <div class="form-group"><label>Core Subject Avg (0-100)</label><input type="number" id="coreSubjects" min="0" max="100" placeholder="e.g. 78"><span class="hint">Math, Programming, Data Structures, etc.</span></div>
+          <div class="form-group"><label>Backlogs</label><input type="number" id="backlogs" min="0" value="0"><span class="hint">Penalty of 5 points per backlog</span></div>
+      </div>
+
+      <div class="card step-card" data-step="2" style="display:none;">
+        <h2><span class="icon">💻</span>Technical Skills (Weight 25%)</h2>
+        <div class="form-grid">
+          <div class="form-group"><label>Programming (1-10)</label><input type="number" id="programming" min="1" max="10" placeholder="Rate yourself"></div>
+          <div class="form-group"><label>Problem Solving / DSA (1-10)</label><input type="number" id="dsa" min="1" max="10" placeholder="Rate yourself"></div>
+          <div class="form-group"><label>Web / App Dev (1-10)</label><input type="number" id="development" min="1" max="10" placeholder="Rate yourself"></div>
+          <div class="form-group"><label>Tools & Technologies Known</label><input type="number" id="tools" min="0" placeholder="Number of tools"></div>
+      </div>
+
+      <div class="card step-card" data-step="3" style="display:none;">
+        <h2><span class="icon">🤝</span>Soft Skills (Weight 15%)</h2>
+        <div class="form-grid">
+          <div class="form-group"><label>Communication (1-10)</label><input type="number" id="communication" min="1" max="10" placeholder="Rate yourself"></div>
+          <div class="form-group"><label>Teamwork (1-10)</label><input type="number" id="teamwork" min="1" max="10" placeholder="Rate yourself"></div>
+          <div class="form-group"><label>Leadership (1-10)</label><input type="number" id="leadershipSoft" min="1" max="10" placeholder="Rate yourself"></div>
+      </div>
+
+      <div class="card step-card" data-step="4" style="display:none;">
+        <h2><span class="icon">🏆</span>Extracurricular & Activities (Weight 10%)</h2>
+        <div class="form-grid">
+          <div class="form-group"><label>🏅 Clubs / Organizations Led</label><input type="number" id="clubsLed" min="0" placeholder="Number of clubs"><span class="hint">+15 points each</span></div>
+          <div class="form-group"><label>📅 Events Organized / Volunteered</label><input type="number" id="events" min="0" placeholder="Number of events"><span class="hint">+8 points each</span></div>
+          <div class="form-group"><label>🥇 Competitions Won / Participated</label><input type="number" id="competitions" min="0" placeholder="Number of competitions"><span class="hint">+10 points each</span></div>
+          <div class="form-group"><label>⚽ Sports / Cultural Activities</label><input type="number" id="sports" min="0" placeholder="Number of activities"><span class="hint">+5 points each</span></div>
+      </div>
+
+      <div class="card step-card" data-step="5" style="display:none;">
+        <h2><span class="icon">📁</span>Projects & Certifications (Weight 10%)</h2>
+        <div class="form-grid">
+          <div class="form-group"><label>Major Projects Completed</label><input type="number" id="projects" min="0" placeholder="Number of projects"><span class="hint">+15 points each</span></div>
+          <div class="form-group"><label>Relevant Certifications</label><input type="number" id="certifications" min="0" placeholder="Number of certifications"><span class="hint">+10 points each</span></div>
+          <div class="form-group"><label>Internships Completed</label><input type="number" id="internships" min="0" placeholder="Number of internships"><span class="hint">+20 points each</span></div>
+      </div>
+
+    <div class="btn-row" id="navButtons">
+      <button class="btn-minimal" id="btnBack" onclick="changeStep(-1)" style="display:none;">← Back</button>
+      <button class="btn-gradient" id="btnNext" onclick="changeStep(1)">Next Step →</button>
+    </div>
+
+    <div id="resultSection" class="result-section">
+      <div class="card">
+        <h2><span class="icon">📊</span>Competency Score Result</h2>
+        <div style="padding:30px 0;">
+          <div class="score-ring" id="scoreRing"><div class="score-value" id="totalScore">0</div>
+          <div class="score-label" id="scoreLabel">-</div>
+          <div class="score-sublabel">Out of 100</div>
+        <div style="background:var(--surface-2);padding:16px;border-radius:12px;margin-bottom:20px;font-size:.9rem;color:var(--text-dim);">
+          <strong style="color:var(--accent-1);">Weights:</strong> Academic 40% + Technical 25% + Soft Skills 15% + Extracurricular 10% + Projects & Certs 10%
+        </div>
+        <table class="breakdown-table">
+          <thead><tr><th>Category</th><th>Raw Score</th><th>Weight</th><th>Weighted</th><th>Level</th></tr></thead>
+          <tbody id="breakdownBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2><span class="icon">📈</span>Visual Breakdown</h2>
+        <div class="charts-grid">
+          <div class="chart-wrap"><canvas id="radarChart"></canvas></div>
+          <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+      </div>
+  </main>
+</div>
+
+<script>
+let currentStep=0;
+const totalSteps=6;
+let radarChartInstance=null,barChartInstance=null;
+
+function changeStep(dir){
+  const cards=document.querySelectorAll('.step-card');
+  if(dir===1 && currentStep<totalSteps-1){
+    cards[currentStep].style.display='none';
+    currentStep++;
+    cards[currentStep].style.display='block';
+  }else if(dir===-1 && currentStep>0){
+    cards[currentStep].style.display='none';
+    currentStep--;
+    cards[currentStep].style.display='block';
+  }else if(dir===1 && currentStep===totalSteps-1){
+    calculateAndSave();return;
+  }
+  updateTracker();
+  document.getElementById('btnBack').style.display=currentStep===0?'none':'inline-block';
+  document.getElementById('btnNext').textContent=currentStep===totalSteps-1?'Submit & Generate Report →':'Next Step →';
+}
+function goStep(n){
+  const cards=document.querySelectorAll('.step-card');
+  cards[currentStep].style.display='none';
+  currentStep=n;
+  cards[currentStep].style.display='block';
+  updateTracker();
+  document.getElementById('btnBack').style.display=currentStep===0?'none':'inline-block';
+  document.getElementById('btnNext').textContent=currentStep===totalSteps-1?'Submit & Generate Report →':'Next Step →';
+}
+function updateTracker(){
+  document.querySelectorAll('.step').forEach((el,i)=>{
+    el.classList.remove('active','done');
+    if(i<currentStep)el.classList.add('done');
+    if(i===currentStep)el.classList.add('active');
+  });
+}
+
+function calculateScores(){
+  const cgpa=parseFloat(document.getElementById('cgpa').value)||0;
+  const attendance=parseFloat(document.getElementById('attendance').value)||0;
+  const coreSubjects=parseFloat(document.getElementById('coreSubjects').value)||0;
+  const backlogs=parseInt(document.getElementById('backlogs').value)||0;
+  let academicRaw=((cgpa*10)+attendance+coreSubjects)/3;
+  if(backlogs>0)academicRaw-=(backlogs*5);
+  academicRaw=Math.max(0,Math.min(100,academicRaw));
+
+  const programming=parseFloat(document.getElementById('programming').value)||0;
+  const dsa=parseFloat(document.getElementById('dsa').value)||0;
+  const development=parseFloat(document.getElementById('development').value)||0;
+  const tools=parseInt(document.getElementById('tools').value)||0;
+  let technicalRaw=((programming+dsa+development)/3)*10;
+  technicalRaw+=Math.min(tools*2,10);
+  technicalRaw=Math.min(100,technicalRaw);
+
+  const communication=parseFloat(document.getElementById('communication').value)||0;
+  const teamwork=parseFloat(document.getElementById('teamwork').value)||0;
+  const leadershipSoft=parseFloat(document.getElementById('leadershipSoft').value)||0;
+  let softRaw=((communication+teamwork+leadershipSoft)/3)*10;
+  softRaw=Math.min(100,softRaw);
+
+  const clubsLed=parseInt(document.getElementById('clubsLed').value)||0;
+  const events=parseInt(document.getElementById('events').value)||0;
+  const competitions=parseInt(document.getElementById('competitions').value)||0;
+  const sports=parseInt(document.getElementById('sports').value)||0;
+  let extraRaw=Math.min((clubsLed*15)+(events*8)+(competitions*10)+(sports*5),100);
+
+  const projects=parseInt(document.getElementById('projects').value)||0;
+  const certifications=parseInt(document.getElementById('certifications').value)||0;
+  const internships=parseInt(document.getElementById('internships').value)||0;
+  let projectRaw=Math.min((projects*15)+(certifications*10)+(internships*20),100);
+
+  const total=(academicRaw*.40)+(technicalRaw*.25)+(softRaw*.15)+(extraRaw*.10)+(projectRaw*.10);
+  return{academic:{raw:academicRaw,weighted:academicRaw*.40,weight:40},technical:{raw:technicalRaw,weighted:technicalRaw*.25,weight:25},soft:{raw:softRaw,weighted:softRaw*.15,weight:15},extra:{raw:extraRaw,weighted:extraRaw*.10,weight:10},projects:{raw:projectRaw,weighted:projectRaw*.10,weight:10},total:total};
+}
+function getLevel(score){if(score>=80)return{label:'Excellent',cls:'badge-exc'};if(score>=60)return{label:'Good',cls:'badge-good'};if(score>=40)return{label:'Average',cls:'badge-avg'};return{label:'Needs Improvement',cls:'badge-poor'};}
+
+function calculateAndSave(){
+  const name=document.getElementById('name').value.trim();
+  const roll=document.getElementById('roll').value.trim();
+  if(!name||!roll){alert('Please enter Name and Roll Number.');return;}
+  const scores=calculateScores();const total=Math.round(scores.total);
+  document.getElementById('resultSection').classList.add('show');
+  document.getElementById('totalScore').textContent=total;
+  document.getElementById('scoreRing').style.setProperty('--p',(total*3.6)+'deg');
+  const lvl=getLevel(total);
+  document.getElementById('scoreLabel').innerHTML=`<span class="badge ${lvl.cls}">${lvl.label}</span>`;
+  const tbody=document.getElementById('breakdownBody');
+  tbody.innerHTML='';
+  const cats=[{n:'Academic Performance',k:'academic'},{n:'Technical Skills',k:'technical'},{n:'Soft Skills',k:'soft'},{n:'Extracurricular',k:'extra'},{n:'Projects & Certifications',k:'projects'}];
+  cats.forEach(c=>{const s=scores[c.k];const l=getLevel(s.raw);tbody.innerHTML+=`<tr><td><strong>${c.n}</strong></td><td>${s.raw.toFixed(1)}</td><td>${s.weight}%</td><td>${s.weighted.toFixed(1)}</td><td><span class="badge ${l.cls}">${l.label}</span></td></tr>`;});
+  tbody.innerHTML+=`<tr style="background:rgba(255,255,255,.03);font-weight:700;"><td>Overall</td><td>-</td><td>100%</td><td>${total}</td><td><span class="badge ${lvl.cls}">${lvl.label}</span></td></tr>`;
+  document.getElementById('resultSection').scrollIntoView({behavior:'smooth'});
+  renderCharts(scores);saveStudent(scores);
+}
+function renderCharts(scores){
+  const rCtx=document.getElementById('radarChart').getContext('2d');
+  const bCtx=document.getElementById('barChart').getContext('2d');
+  if(radarChartInstance)radarChartInstance.destroy();
+  if(barChartInstance)barChartInstance.destroy();
+  const labels=['Academic','Technical','Soft Skills','Extracurricular','Projects'];
+  const raw=[scores.academic.raw,scores.technical.raw,scores.soft.raw,scores.extra.raw,scores.projects.raw];
+  const weighted=[scores.academic.weighted,scores.technical.weighted,scores.soft.weighted,scores.extra.weighted,scores.projects.weighted];
+  Chart.defaults.color='#94a3b8';Chart.defaults.borderColor='#1e293b';
+  radarChartInstance=new Chart(rCtx,{type:'radar',data:{labels:labels,datasets:[{label:'Raw Score',data:raw,backgroundColor:'rgba(59,130,246,.2)',borderColor:'#3b82f6',pointBackgroundColor:'#3b82f6',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,scales:{r:{beginAtZero:true,max:100,ticks:{stepSize:20,color:'#64748b'}}},plugins:{legend:{labels:{color:'#e2e8f0'}}}}});
+  barChartInstance=new Chart(bCtx,{type:'bar',data:{labels:labels,datasets:[{label:'Weighted Contribution',data:weighted,backgroundColor:['rgba(59,130,246,.7)','rgba(139,92,246,.7)','rgba(6,182,212,.7)','rgba(34,197,94,.7)','rgba(234,179,8,.7)'],borderWidth:0,borderRadius:8}]},options:{responsive:true,maintainAspectRatio:false,scales:{y:{beginAtZero:true,grid:{color:'#1e293b'},ticks:{color:'#94a3b8'}}},plugins:{legend:{display:false}}}});
+}
+function saveStudent(scores){
+  const student={id:Date.now(),name:document.getElementById('name').value.trim(),roll:document.getElementById('roll').value.trim(),email:document.getElementById('email').value.trim(),department:document.getElementById('department').value,scores:scores,total:Math.round(scores.total),level:getLevel(scores.total).label,timestamp:new Date().toISOString()};
+  let students=JSON.parse(localStorage.getItem('students')||'[]');
+  const idx=students.findIndex(s=>s.roll===student.roll);
+  if(idx>=0)students[idx]=student;else students.push(student);
+  localStorage.setItem('students',JSON.stringify(students));
+}
+</script>
+</body>
+</html>
